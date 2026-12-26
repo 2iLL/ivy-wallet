@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patchpad dev log</title>
+<meta name="claude:search" content="Patchpad, a to-do list, changelog and notes pad for someone building an app. Type a feature, fix or change, check it off and it moves into the changelog, then group finished work into a numbered release. White page with thick metro-style lines and coloured stops. Also called a dev log, bug list, feature tracker or release notes tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0c0d10,#f3f5f8);--dim:light-dark(#5a606b,#a3abb8);--rule:light-dark(#dfe2e7,#2a303a);--soft:light-dark(#f1f3f5,#1a1f27);--feature:light-dark(#0a5cff,#5b93ff);--fix:light-dark(#dd2018,#ff6a61);--change:light-dark(#ffb400,#ffc23a);--ship:light-dark(#00a05a,#2fc483);--link:light-dark(#0a4fe0,#7fabff);
+--t:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--b:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--gx:max(16px,env(safe-area-inset-left,0px))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;background:var(--soft);font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn.go{background:var(--ink);color:var(--bg)}.btn.bad{color:var(--fix)}.btn:disabled{opacity:.45}
+.ico{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
+input[type=text],input[type=date],input[type=search],input[type=password],textarea{width:100%;min-height:48px;padding:11px 14px;font-size:16px;background:var(--soft);border:2px solid transparent;border-radius:12px}
+textarea{line-height:1.5;resize:vertical;display:block}
+input:focus,textarea:focus{outline:0;border-color:var(--link)}
+::placeholder{color:var(--dim);opacity:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:4px;padding:calc(var(--t) + 8px) 8px 4px var(--gx)}
+#proj{display:flex;align-items:center;gap:6px;min-height:48px;text-align:left;margin-right:auto}
+#proj h1{font-size:clamp(26px,7vw,34px);font-weight:800;line-height:1.05;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#warn{margin:4px var(--gx);padding:10px 14px;border-radius:12px;background:var(--change);color:#0c0d10;font-weight:600;font-size:15px}
+</style>
+<header>
+  <button id="proj" data-a="projects" aria-haspopup="dialog"><h1 id="pname">Patchpad</h1><svg class="i" aria-hidden="true"><path d="M6 9l5 5 5-5"/></svg></button>
+  <button class="ico" data-a="settings" aria-label="Backup and settings"><svg class="i" aria-hidden="true"><path d="M3 6h9M18 6h1M3 16h1M10 16h9"/><circle cx="15" cy="6" r="3"/><circle cx="7" cy="16" r="3"/></svg></button>
+</header>
+<p id="warn" role="status" hidden></p>
+
+<style>
+#cap{padding:8px var(--gx) 10px;border-top:1px solid var(--rule);background:var(--bg);order:3}
+#cap .row{display:flex;gap:8px;align-items:center}
+#cap .kinds{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;scrollbar-width:none}
+.kind{min-height:36px;padding:0 13px;border-radius:18px;border:2px solid var(--rule);font-weight:650;font-size:15px;flex:none;display:inline-flex;align-items:center;gap:7px}
+.kind::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.kind[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.kind.done::before{display:none}.kind.done{margin-left:auto}
+#add{width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+nav{order:4;display:flex;border-top:1px solid var(--rule);padding:0 8px var(--b);background:var(--bg)}
+nav button{flex:1;min-height:54px;font-weight:650;font-size:15px;color:var(--dim);border-top:4px solid transparent;margin-top:-1px}
+nav button[aria-current=page]{color:var(--ink);border-top-color:var(--ink)}
+nav span{font-variant-numeric:tabular-nums;color:var(--dim);font-weight:500}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;order:2}
+main>section{padding:4px var(--gx) 28px;max-width:760px;margin:0 auto}
+main h2{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0 10px}.bar h2{margin-right:auto}
+.bar .btn{min-height:40px;font-size:15px;padding:0 14px}
+body.busy #cap,body.none #cap,body.none nav,body.busy nav{display:none}
+@media(max-width:959px){body[data-tab=todo] main>section:not(#todo,#blank),body[data-tab=log] main>section:not(#log,#blank),body[data-tab=notes] main>section:not(#notes,#blank){display:none}body[data-tab=notes] #cap{display:none}.wide{display:none}}
+@media(min-width:960px){nav{display:none}#cap{order:1;border:0;display:flex;flex-direction:row-reverse;gap:14px;align-items:center;padding-inline:28px}#cap .kinds{margin:0;flex:none}#cap .row{flex:1}header{padding-inline:28px 20px}#warn{margin-inline:28px}body:not(.none):not(.busy) main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,.8fr);overflow:hidden;border-top:1px solid var(--rule)}main>section{width:100%;overflow-y:auto;padding:14px 28px 40px;max-width:none}main>section+section{border-left:1px solid var(--rule)}.kind.done{margin-left:8px}}
+</style>
+<form id="cap" autocomplete="off">
+  <div class="kinds" role="group" aria-label="What kind of item">
+    <button type="button" class="kind" data-a="kind" data-k="feature" style="--c:var(--feature)">Feature</button>
+    <button type="button" class="kind" data-a="kind" data-k="fix" style="--c:var(--fix)">Fix</button>
+    <button type="button" class="kind" data-a="kind" data-k="change" style="--c:var(--change)">Change</button>
+    <button type="button" class="kind done" data-a="already" style="--c:var(--ship)" aria-label="Already done">Done</button>
+  </div>
+  <div class="row"><input id="capt" type="text" enterkeyhint="done" autocapitalize="sentences" aria-label="New item"><button id="add" aria-label="Add item"><svg class="i" aria-hidden="true"><path d="M11 4v14M4 11h14"/></svg></button></div>
+</form>
+<nav aria-label="Sections">
+  <button data-a="tab" data-t="todo">To do <span id="n1"></span></button>
+  <button data-a="tab" data-t="log">Changelog <span id="n2"></span></button>
+  <button data-a="tab" data-t="notes">Notes <span id="n3"></span></button>
+</nav>
+
+<main id="main">
+<style>
+.filters{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:6px}
+.filters button{min-height:36px;padding:0 12px;border-radius:18px;font-weight:600;font-size:15px;color:var(--dim)}
+.filters button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+.line li{position:relative;display:flex;align-items:flex-start}
+.line li::before{content:"";position:absolute;left:19px;width:6px;top:0;bottom:0;background:var(--rule)}
+.line li:first-child::before{top:24px}.line li:last-child::before{bottom:auto;height:24px}.line li:only-child::before{display:none}
+.stop{width:44px;min-height:48px;display:grid;place-items:center;flex:none;position:relative}
+.stop i{width:24px;height:24px;border-radius:50%;border:6px solid var(--c);background:var(--bg);transition:background .15s}
+.stop:hover i,.stop:active i{background:var(--c)}
+.txt{flex:1;text-align:left;padding:12px 4px 12px 6px;overflow-wrap:anywhere;font-size:17px;line-height:1.4}
+.txt small{display:block;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.star{color:light-dark(#a9afb9,#5b6472)}.star[aria-pressed=true]{color:var(--ink)}.star[aria-pressed=true] svg{fill:currentColor}
+.empty{color:var(--dim);padding:18px 0;max-width:46ch}.empty b{color:var(--ink);display:block;font-size:18px}
+.empty .btn{margin-top:12px}
+</style>
+<section id="todo"></section>
+<style>
+.rel{position:relative;padding-left:46px}
+.rel::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:6px;background:var(--ink)}
+.rel.last::before{bottom:auto;height:calc(100% - 12px);border-radius:0 0 3px 3px}
+.rel.first::before{top:22px}
+.rel>.m{position:absolute;left:0;top:9px;width:28px;height:28px;border-radius:50%;border:6px solid var(--ink);background:var(--bg)}
+.rel>.hd{display:flex;align-items:center;gap:6px 10px;min-height:46px;flex-wrap:wrap}
+.rel .hd h3{font-size:20px;font-weight:800;overflow-wrap:anywhere}.rel .hd span{color:var(--dim);font-size:15px;margin-right:auto}
+.rel .hd .btn{min-height:36px;font-size:14px;padding:0 12px}
+.rel.un{padding-left:68px}.rel.un::before{left:33px;background:var(--ship)}.rel.un>.m{left:22px;border-color:var(--ship)}
+.grp{font-weight:700;font-size:15px;padding-top:8px}
+.ent{display:block;width:100%;text-align:left;padding:7px 0;position:relative;overflow-wrap:anywhere;line-height:1.4}
+.ent::before{content:"";position:absolute;left:-39px;top:11px;width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--bg)}
+.ent small{color:var(--dim);font-size:14px}
+.bend{display:block;width:60px;height:46px}
+.bend path{fill:none;stroke:var(--ship);stroke-width:6}
+</style>
+<section id="log"></section>
+<style>
+.note{display:block;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--rule)}
+.note b{display:block;font-size:17px;overflow-wrap:anywhere}.note p{color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.note small{color:var(--dim);font-size:14px}
+</style>
+<section id="notes"></section>
+<section id="blank" hidden></section>
+</main>
+
+<style>
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:calc(100% - var(--t) - 24px);background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgb(8 10 14/.55)}
+dialog form,dialog .in{padding:14px 18px calc(18px + var(--b));display:grid;gap:14px}
+dialog.tall{height:calc(100% - var(--t) - 24px)}dialog.tall .in{height:100%;grid-template-rows:auto minmax(0,1fr) auto}dialog.tall textarea{height:100%;resize:none}
+.top{display:flex;align-items:center;gap:8px}.top h2{font-size:22px;font-weight:800;margin-right:auto;letter-spacing:-.01em}
+label,.lab{display:grid;gap:6px;font-weight:650;font-size:15px}label small,.hint{font-weight:400;color:var(--dim);font-size:14px}
+label input,label textarea{font-weight:400}
+label.sw{display:flex;align-items:flex-start;gap:12px;min-height:44px}label.sw input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ship)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts .btn.go{flex:1}
+.pk{display:flex;gap:6px;flex-wrap:wrap}
+.plist li{display:flex;align-items:center;border-bottom:1px solid var(--rule)}.plist .pick{flex:1;min-height:56px;text-align:left;font-weight:650;font-size:17px;overflow-wrap:anywhere}.plist small{display:block;font-weight:400;color:var(--dim);font-size:14px}
+.pv{max-height:38vh;overflow:auto}.pv li{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--rule)}.pv .kind{width:104px}.pv span{overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:calc(var(--b) + 176px);transform:translateX(-50%);z-index:9;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;font-weight:600;min-height:48px;margin:0;border:0;inset:auto auto calc(var(--b) + 176px) 50%}
+#toast button{min-height:40px;padding:0 12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+#toast:not(:popover-open){display:none}
+@media(min-width:700px){dialog{margin:auto;border-radius:22px}}
+@media(min-width:960px){#toast{bottom:28px}}
+</style>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" popover="manual" role="status"></div>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const niceDate = s => { const [y, m, d] = s.split('-').map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'}) : ''; };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const icon = d => `<svg class="i" aria-hidden="true">${d}</svg>`;
+const X = icon('<path d="M5 5l12 12M17 5L5 17"/>');
+const KINDS = {feature: ['Feature', 'Added'], fix: ['Fix', 'Fixed'], change: ['Change', 'Changed']};
+const ORDER = ['feature', 'change', 'fix'];
+const pref = {
+  get(k) { try { return localStorage.getItem('patchpad.' + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('patchpad.' + k, v); } catch {} }
+};
+
+/* ---------- data ---------- */
+const LISTS = ['projects', 'items', 'releases', 'notes'];
+const S = {projects: new Map(), items: new Map(), releases: new Map(), notes: new Map()};
+const str = (v, d = '') => typeof v === 'string' ? v : d;
+const num = v => Number.isFinite(v) ? v : null;
+// Every record is put into a known shape when it is loaded or restored.
+const shape = {
+  projects: o => ({id: str(o.id), name: str(o.name, 'Untitled'), repo: cleanRepo(str(o.repo)), closeIssues: o.closeIssues !== false, autoIssue: o.autoIssue === true, created: num(o.created) || 0}),
+  items: o => ({id: str(o.id), project: str(o.project), type: KINDS[o.type] ? o.type : 'change', text: str(o.text), details: str(o.details), star: !!o.star, created: num(o.created) || 0, done: num(o.done), release: str(o.release) || null, issue: Number.isInteger(o.issue) && o.issue > 0 ? o.issue : null}),
+  releases: o => ({id: str(o.id), project: str(o.project), version: str(o.version, '?'), date: /^\d{4}-\d\d-\d\d$/.test(o.date) ? o.date : today(), created: num(o.created) || 0}),
+  notes: o => ({id: str(o.id), project: str(o.project), text: str(o.text), created: num(o.created) || 0, updated: num(o.updated) || 0})
+};
+function cleanRepo(s) {
+  const m = s.trim().replace(/^git@github\.com:/i, '').replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').replace(/\.git$/i, '').match(/^([\w.-]+)\/([\w.-]+)/);
+  return m ? `${m[1]}/${m[2]}` : '';
+}
+
+/* ---------- storage: phone app, claude.ai page, or plain browser ---------- */
+const cap = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
+const hosted = !cap && typeof window.claude?.use === 'function';
+let store = null;
+
+function blobStore(read, write) {
+  let q = Promise.resolve();
+  const save = () => { q = q.then(() => write(JSON.stringify(dump()))).then(() => warn(''), () => warn('Your last change did not save. Free up some space, then edit any item to try again.')); };
+  return {
+    async load() {
+      const raw = await read();
+      if (raw) fill(JSON.parse(raw));
+    },
+    put: save, del: save
+  };
+}
+function dump() {
+  const o = {app: 'patchpad', v: 1};
+  for (const k of LISTS) o[k] = [...S[k].values()];
+  return o;
+}
+function fill(o) {
+  let n = 0;
+  for (const k of LISTS) for (const r of Array.isArray(o?.[k]) ? o[k] : []) {
+    const c = shape[k](r || {});
+    if (c.id) { S[k].set(c.id, c); n++; }
+  }
+  return n;
+}
+function dbStore(db) {
+  const pending = new Map(), chains = new Map(), snaps = {};
+  const overlay = k => {
+    S[k].clear();
+    for (const [id, r] of snaps[k]) S[k].set(id, r);
+    for (const [path, r] of pending) { const [pk, id] = path.split('/'); if (pk === k) r ? S[k].set(id, r) : S[k].delete(id); }
+  };
+  const write = (k, id, r) => {
+    const path = k + '/' + id;
+    pending.set(path, r);
+    const run = async () => {
+      if (pending.get(path) !== r) return;
+      try {
+        await (r ? db.doc(path).set(r) : db.doc(path).delete());
+        if (pending.get(path) === r) { r ? snaps[k].set(id, r) : snaps[k].delete(id); pending.delete(path); }
+        if (!pending.size) warn('');
+      } catch { warn('Some changes have not saved yet. Check your connection.', () => { for (const [p, v] of [...pending]) { const [a, b] = p.split('/'); write(a, b, v); } }); }
+    };
+    const c = (chains.get(path) || Promise.resolve()).then(run);
+    chains.set(path, c);
+  };
+  return {
+    load: () => Promise.all(LISTS.map(k => new Promise((ok, no) => {
+      db.collection(k).onSnapshot(s => {
+        if (!snaps[k] && s.metadata?.fromCache && !s.docs.length) return;
+        snaps[k] = new Map(s.docs.map(d => [d.id, shape[k]({...d.data(), id: d.id})]));
+        overlay(k); ok(); if (ready) render();
+      }, no);
+    }))),
+    put: (k, r) => write(k, r.id, {...r}), del: (k, id) => write(k, id, null)
+  };
+}
+const put = (k, r) => { S[k].set(r.id, r); store.put(k, r); };
+const del = (k, id) => { S[k].delete(id); store.del(k, id); };
+const edit = (k, id, patch) => { const r = S[k].get(id); if (r) put(k, {...r, ...patch}); };
+
+// The GitHub token has its own storage file so that it stays out of phone backups and copied backups.
+let token = '', prefQ = Promise.resolve();
+const phone = f => prefQ = prefQ.catch(() => {}).then(f);
+const secret = f => phone(async () => { await cap.Preferences.configure({group: 'PatchpadSecret'}); try { return await f(); } finally { await cap.Preferences.configure({group: 'CapacitorStorage'}); } });
+async function loadToken() { if (hosted) return; token = cap ? (await secret(() => cap.Preferences.get({key: 'token'}))).value || '' : pref.get('token') || ''; }
+async function saveToken(t) { token = t; if (cap) await secret(() => t ? cap.Preferences.set({key: 'token', value: t}) : cap.Preferences.remove({key: 'token'})); else pref.set('token', t); }
+
+/* ---------- view state ---------- */
+let ready = false, tab = 'todo', kind = 'feature', already = false, filter = 'all', find = '', cur = pref.get('project');
+const project = () => S.projects.get(cur) || null;
+const mine = k => [...S[k].values()].filter(r => r.project === cur);
+const open = () => mine('items').filter(i => !i.done).sort((a, b) => b.star - a.star || b.created - a.created);
+const shipped = rid => mine('items').filter(i => i.done && (rid ? i.release === rid : !i.release || !S.releases.has(i.release))).sort((a, b) => a.done - b.done);
+const releases = () => mine('releases').sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
+const api = () => !!(token && project()?.repo);
+const auto = () => api() && project().autoIssue;
+
+/* ---------- drawing ---------- */
+function render() {
+  if (!S.projects.has(cur)) cur = [...S.projects.values()].sort((a, b) => b.created - a.created)[0]?.id || null;
+  const p = project();
+  document.body.classList.toggle('none', !p);
+  document.body.dataset.tab = tab;
+  $('#blank').hidden = !!p;
+  for (const s of ['todo', 'log', 'notes']) $('#' + s).hidden = !p;
+  $('#pname').textContent = p ? p.name : 'Patchpad';
+  $('#proj').disabled = !p;
+  if (!p) { if (!$('#firstname')) drawFirst(); return; }
+  drawTodo(); drawLog(); drawNotes(); drawCap();
+  $('#n1').textContent = open().length || '';
+  $('#n2').textContent = shipped().length || '';
+  $('#n3').textContent = mine('notes').length || '';
+  document.querySelectorAll('nav button').forEach(b => b.dataset.t === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+}
+function drawFirst() {
+  $('#blank').innerHTML = `<form id="first" class="empty" style="display:grid;gap:14px;padding-top:6vh"><b style="font-size:24px;line-height:1.2">What app are you working on?</b>
+    <label>App name<input id="firstname" type="text" required maxlength="80" autocapitalize="words"></label>
+    <label>GitHub repo <small>Optional. You can add it later.</small><input id="firstrepo" type="text" placeholder="owner/repo or a GitHub link" autocapitalize="off" spellcheck="false"></label>
+    <button class="btn go">Start the list</button><button type="button" class="btn" data-a="settings">Restore a backup</button></form>`;
+}
+function drawCap() {
+  document.querySelectorAll('#cap [data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === kind));
+  $('#cap .done').setAttribute('aria-pressed', already);
+  $('#capt').placeholder = already ? 'What did you just finish?' : {feature: 'What do you want to add?', fix: 'What is broken?', change: 'What should change?'}[kind];
+}
+function drawTodo() {
+  const all = open(), q = find.toLowerCase();
+  const show = all.filter(i => (filter === 'all' || i.type === filter) && (!q || (i.text + ' ' + i.details).toLowerCase().includes(q)));
+  const box = $('#todo');
+  if (!$('#find')) box.innerHTML = `<div class="bar"><h2>To do</h2><button class="btn" id="imp" data-a="import">Import issues</button><button class="btn" data-a="paste">Paste a list</button></div>
+    <input id="find" type="search" aria-label="Search to-do items" placeholder="Search" style="margin-bottom:8px"><div class="filters" role="group" aria-label="Show"></div><div id="tl"></div>`;
+  $('#imp').hidden = !api();
+  $('#find').hidden = all.length < 8 && !q;
+  const n = t => all.filter(i => i.type === t).length;
+  $('#todo .filters').hidden = !all.length;
+  $('#todo .filters').innerHTML = [['all', 'All', all.length], ['feature', 'Features', n('feature')], ['fix', 'Fixes', n('fix')], ['change', 'Changes', n('change')]].map(([k, l, c]) => `<button data-a="filter" data-f="${k}" aria-pressed="${filter === k}">${l} ${c}</button>`).join('');
+  $('#tl').innerHTML = show.length ? `<ul class="line">${show.map(i => `<li style="--c:var(--${i.type})">
+    <button class="stop" role="checkbox" aria-checked="false" data-a="check" data-id="${esc(i.id)}" aria-label="Mark done: ${esc(i.text)}"><i></i></button>
+    <button class="txt" data-a="item" data-id="${esc(i.id)}">${esc(i.text)}${i.issue || i.details ? `<small>${i.issue ? '#' + i.issue + (i.details ? ' · ' : '') : ''}${esc(i.details.split('\n')[0])}</small>` : ''}</button>
+    <button class="ico star" data-a="star" data-id="${esc(i.id)}" aria-pressed="${i.star}" aria-label="Do next: ${esc(i.text)}">${icon('<path d="M11 3l2.5 5.2 5.7.8-4.1 4 1 5.7L11 16l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>')}</button></li>`).join('')}</ul>`
+    : all.length ? `<p class="empty">Nothing matches. ${q ? 'Try another word' : 'Pick another filter'} to see your ${plural(all.length, 'open item')}.</p>`
+    : `<div class="empty"><b>Nothing on the list</b>Type a feature or a fix in the box and press Enter. If you already have a list in your notes app, copy it and paste it here in one go.<br><button class="btn go" data-a="paste">Paste a list</button></div>`;
+}
+const groups = list => ORDER.map(t => [t, list.filter(i => i.type === t)]).filter(g => g[1].length);
+const entries = list => groups(list).map(([t, l]) => `<p class="grp">${KINDS[t][1]}</p>${l.map(i => `<button class="ent" style="--c:var(--${t})" data-a="item" data-id="${esc(i.id)}">${esc(i.text)}${i.issue ? ` <small>#${i.issue}</small>` : ''}</button>`).join('')}`).join('');
+function drawLog() {
+  const un = shipped(), rs = releases(), p = project();
+  $('#log').innerHTML = `<div class="bar"><h2>Changelog</h2>${un.length || rs.length ? `${api() ? '<button class="btn" data-a="push">Update on GitHub</button>' : ''}<button class="btn" data-a="copylog">Copy</button>` : ''}</div>` +
+    (!un.length && !rs.length ? `<div class="empty"><b>No changes yet</b>Check off a to-do and it lands here. To log something you already finished, turn on Done next to the box before you add it.</div>`
+    : `<div class="rel un first ${rs.length ? '' : 'last'}"><span class="m"></span><div class="hd"><h3>Not released</h3><span>${un.length ? plural(un.length, 'change') : 'Nothing since the last release'}</span>${un.length ? '<button class="btn go" data-a="release">Make a release</button>' : ''}</div>${entries(un)}</div>
+      ${rs.length ? '<svg class="bend" viewBox="0 0 60 46" aria-hidden="true"><path d="M36 0V8L14 30V46"/></svg>' : ''}
+      ${rs.map((r, n) => { const l = shipped(r.id); return `<div class="rel ${n === rs.length - 1 ? 'last' : ''}" style="padding-bottom:18px"><span class="m"></span><div class="hd"><h3>${esc(r.version)}</h3><span>${esc(niceDate(r.date))}</span><button class="btn" data-a="editrel" data-id="${esc(r.id)}">Edit</button>${p.repo ? `<a class="btn" target="_blank" rel="noopener" href="${esc(ghReleaseLink(p, r))}">Draft on GitHub</a>` : ''}</div>${entries(l) || '<p class="hint">No changes in this release.</p>'}</div>`; }).join('')}`);
+}
+function drawNotes() {
+  const l = mine('notes').sort((a, b) => b.updated - a.updated);
+  $('#notes').innerHTML = `<div class="bar"><h2>Notes</h2><button class="btn ${l.length ? '' : 'go'}" data-a="newnote">New note</button></div>` +
+    (l.length ? l.map(n => { const [h, ...r] = n.text.trim().split('\n'); return `<button class="note" data-a="note" data-id="${esc(n.id)}"><b>${esc(h || 'Empty note')}</b><p>${esc(r.join(' ').trim())}</p><small>${esc(new Date(n.updated).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}))}</small></button>`; }).join('')
+    : `<div class="empty"><b>No notes for this app</b>Keep ideas, links and snippets that are not tasks here.</div>`);
+}
+
+/* ---------- messages ---------- */
+let toastT, undo, retry;
+function toast(msg, fn, label = 'Undo') {
+  const t = $('#toast'); undo = fn; clearTimeout(toastT);
+  t.innerHTML = `<span>${esc(msg)}</span>${fn ? `<button data-a="undo">${label}</button>` : ''}`;
+  t.style.paddingRight = fn ? '' : '16px';
+  if (t.matches(':popover-open')) t.hidePopover();
+  t.showPopover();
+  toastT = setTimeout(() => t.hidePopover(), fn ? 6000 : 3500);
+}
+function warn(msg, fn) {
+  retry = fn; $('#warn').hidden = !msg;
+  $('#warn').innerHTML = esc(msg) + (fn ? ' <button data-a="retry" style="text-decoration:underline;font-weight:800;min-height:32px">Try again</button>' : '');
+}
+
+/* ---------- sheets ---------- */
+const dlg = $('#dlg');
+let onClose = null;
+function sheet(html, {tall = false, close = null} = {}) {
+  if (dlg.open) dlg.close();
+  flush();
+  dlg.className = tall ? 'tall' : ''; dlg.innerHTML = html; onClose = close; dlg.showModal();
+}
+function flush() { const f = onClose; onClose = null; if (f) f(); }
+dlg.addEventListener('close', () => { if (!dlg.open) { flush(); dlg.innerHTML = ''; dlg.oninput = null; render(); } });
+// Saves what was typed in the open sheet, then closes it.
+const shut = () => { flush(); dlg.close(); };
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+const head = (t, extra = '') => `<div class="top"><h2 id="dt">${esc(t)}</h2>${extra}<button type="button" class="ico" data-a="close" aria-label="Close">${X}</button></div>`;
+const kindPick = (v, a = 'setkind') => `<div class="pk" role="group" aria-label="Kind">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="kind" style="--c:var(--${k})" data-a="${a}" data-k="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+
+function itemSheet(id) {
+  const i = S.items.get(id), p = project(); if (!i) return;
+  const save = () => {
+    const o = S.items.get(id), text = $('#itext')?.value.trim().replace(/\s*\n\s*/g, ' '), details = $('#idet')?.value;
+    if (o && text != null && ((text && text !== o.text) || details !== o.details)) edit('items', id, {text: text || o.text, details});
+  };
+  sheet(`<div class="in" data-id="${esc(id)}">${head(i.done ? 'Finished item' : 'To-do item')}
+    <label>Item<textarea id="itext" rows="2">${esc(i.text)}</textarea></label>${kindPick(i.type)}
+    <label>Details<textarea id="idet" rows="5" placeholder="Steps, ideas, file names, links">${esc(i.details)}</textarea></label>
+    ${p.repo ? `<div class="acts">${i.issue ? `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(p.repo)}/issues/${i.issue}">View issue #${i.issue}</a>` : i.done ? '' : token ? '<button class="btn" data-a="mkissue">Create GitHub issue</button>' : '<button class="btn" data-a="openissue">Open as GitHub issue</button>'}</div>` : ''}
+    <div class="acts"><button class="btn go" data-a="${i.done ? 'uncheck' : 'checkin'}">${i.done ? 'Move back to to-do' : 'Mark done'}</button><button class="btn bad" data-a="delitem">Delete</button></div></div>`, {close: save});
+  let t; dlg.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); };
+}
+function noteSheet(id) {
+  const fresh = !id, nid = id || uid(), n = S.notes.get(nid);
+  const save = () => {
+    const v = $('#ntext')?.value; if (v == null) return;
+    const o = S.notes.get(nid);
+    if (o ? v !== o.text : v.trim()) put('notes', {...(o || {id: nid, project: cur, created: Date.now()}), text: v, updated: Date.now()});
+  };
+  sheet(`<div class="in" data-id="${esc(nid)}">${head(fresh ? 'New note' : 'Note')}<textarea id="ntext" aria-label="Note text" placeholder="The first line becomes the title">${esc(n?.text)}</textarea>
+    <div class="acts"><button class="btn go" data-a="close">Done</button><button class="btn" data-a="notetodo">Turn into to-dos</button><button class="btn bad" data-a="delnote">Delete</button></div></div>`, {tall: true, close: save});
+  let t; dlg.oninput = () => { clearTimeout(t); t = setTimeout(save, 500); };
+  if (fresh) $('#ntext').focus();
+}
+function projectsSheet() {
+  dlg.oninput = null;
+  sheet(`<div class="in">${head('Your apps')}<ul class="plist">${[...S.projects.values()].sort((a, b) => a.created - b.created).map(p => { const n = [...S.items.values()].filter(i => i.project === p.id && !i.done).length; return `<li><button class="pick" data-a="pick" data-id="${esc(p.id)}" ${p.id === cur ? 'aria-current="true"' : ''}>${esc(p.name)}<small>${plural(n, 'open item')}${p.repo ? ' · ' + esc(p.repo) : ''}</small></button><button class="btn" data-a="editproj" data-id="${esc(p.id)}">Edit</button></li>`; }).join('')}</ul>
+    <button class="btn go" data-a="newproj">Add an app</button></div>`);
+}
+function projectSheet(id) {
+  const p = S.projects.get(id); dlg.oninput = null;
+  sheet(`<form id="pform" data-id="${esc(id || '')}">${head(p ? 'Edit app' : 'New app')}
+    <label>App name<input id="pfname" type="text" required maxlength="80" value="${esc(p?.name)}" autocapitalize="words"></label>
+    <label>GitHub repo<input id="pfrepo" type="text" value="${esc(p?.repo)}" placeholder="owner/repo or a GitHub link" autocapitalize="off" spellcheck="false"><small id="pferr">Optional.</small></label>
+    ${hosted ? '' : `<label class="sw"><input id="pfclose" type="checkbox" ${p?.closeIssues === false ? '' : 'checked'}><span>Close the GitHub issue when I check its item off<br><small>Needs a GitHub token in settings.</small></span></label>
+    <label class="sw"><input id="pfauto" type="checkbox" ${p?.autoIssue ? 'checked' : ''}><span>Create a GitHub issue for every new item<br><small>Skips items you add as already done. Pasted lists ask first.</small></span></label>`}
+    <div class="acts"><button class="btn go">Save</button>${p ? '<button type="button" class="btn bad" data-a="delproj">Delete app</button>' : ''}</div></form>`);
+}
+function releaseSheet(id) {
+  const r = S.releases.get(id), un = shipped(); dlg.oninput = null;
+  sheet(`<form id="rform" data-id="${esc(id || '')}">${head(r ? 'Edit release' : 'Make a release')}
+    ${r ? '' : `<p class="hint">Moves ${plural(un.length, 'finished change')} under one version number.</p>`}
+    <label>Version<input id="rver" type="text" required maxlength="40" value="${esc(r ? r.version : nextVersion(un))}" autocapitalize="off"></label>
+    <label>Date<input id="rdate" type="date" required value="${esc(r ? r.date : today())}"></label>
+    <div class="acts"><button class="btn go">${r ? 'Save' : 'Make release'}</button>${r ? '<button type="button" class="btn bad" data-a="unrelease">Undo this release</button>' : ''}</div></form>`);
+}
+function nextVersion(un) {
+  const last = releases()[0]?.version; if (!last) return '0.1.0';
+  const m = last.match(/^(v?)(\d+)\.(\d+)(?:\.(\d+))?$/); if (!m) return '';
+  return un.some(i => i.type === 'feature') ? `${m[1]}${m[2]}.${+m[3] + 1}.0` : `${m[1]}${m[2]}.${m[3]}.${+(m[4] || 0) + 1}`;
+}
+function settingsSheet() {
+  dlg.oninput = null;
+  sheet(`<div class="in">${head('Backup and settings')}
+    <div class="lab">Backup<small class="hint">Copies every app, item, release and note as text. Paste it somewhere safe, or into Patchpad on another device.</small></div>
+    <div class="acts"><button class="btn go" data-a="backup" ${S.projects.size ? '' : 'disabled'}>Copy backup</button></div>
+    <label>Restore from a backup<textarea id="rtext" rows="3" placeholder="Paste backup text" spellcheck="false"></textarea><small id="rerr">Adds to what is here. Items in both are replaced by the backup.</small></label>
+    <div class="acts"><button class="btn" data-a="restore">Restore</button></div>
+    ${hosted ? `<p class="hint">Direct GitHub sync runs in the Android app. On this page, an item opens as a filled-in GitHub issue for you to submit.</p>`
+    : `<label>GitHub token<input id="tok" type="password" autocomplete="off" placeholder="${token ? 'Saved. Paste a new one to replace it' : 'github_pat_…'}"><small>Use a fine-grained token limited to your app's repo, with Issues and Contents set to read and write. It stays on this device.</small></label>
+      <div class="acts"><button class="btn" data-a="savetok">Save token</button>${token ? '<button class="btn bad" data-a="rmtok">Remove token</button>' : ''}<a class="btn" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new">Make a token</a></div>`}</div>`);
+}
+
+/* ---------- reading typed and pasted lines ---------- */
+function parseLine(raw, fallback) {
+  let s = raw.trim(), done = false, m;
+  if ((m = s.match(/^(?:[-*+•◦▪–]\s*)?\[( |x|X)?\]\s*/)) || (m = s.match(/^[☐☑✅✓✔]\uFE0F?\s*/))) { done = /[xX☑✅✓✔]/.test(m[0]); s = s.slice(m[0].length); }
+  else s = s.replace(/^(?:[-*+•◦▪–]|\d{1,3}[.)])\s+/, '');
+  let type = null;
+  if ((m = s.match(/^(fix|bug|feature|feat|add|change|update|todo)\s*:\s*/i))) {
+    type = {fix: 'fix', bug: 'fix', feature: 'feature', feat: 'feature', add: 'feature', change: 'change', update: 'change'}[m[1].toLowerCase()] || null;
+    s = s.slice(m[0].length);
+  }
+  if (!type && !fallback) type = /^(fix|repair|debug)\b|\b(bug|broken|crash\w*|error|glitch\w*|not working|doesn['’]?t|does not|won['’]?t|isn['’]?t)\b/i.test(s) ? 'fix' : /^(change|update|tweak|rename|refactor|improve|redesign|move|remove|clean|make)\b/i.test(s) ? 'change' : 'feature';
+  return {text: s ? s[0].toUpperCase() + s.slice(1) : '', type: type || fallback, done};
+}
+let pasted = [];
+function pasteSheet(text = '') {
+  sheet(`<div class="in">${head('Paste a list')}<label>One item per line<textarea id="ptext" rows="5" placeholder="Add dark mode&#10;Fix crash when rotating&#10;- login button doesn't work">${esc(text)}</textarea></label>
+    <p class="hint" id="phint">Bullets and checkboxes are cleaned up. Lines ticked as done go to the changelog.</p><ul class="pv" id="pv"></ul>${auto() ? '<label class="sw"><input id="pissues" type="checkbox"><span>Create a GitHub issue for each one too<br><small>Lines marked done are skipped.</small></span></label>' : ''}<div class="acts"><button class="btn go" data-a="addpaste" disabled>Add items</button></div></div>`);
+  const upd = () => { pasted = $('#ptext').value.split('\n').map(l => parseLine(l)).filter(x => x.text); drawPaste(); };
+  dlg.oninput = upd; upd(); if (!text) $('#ptext').focus();
+}
+function drawPaste() {
+  $('#pv').innerHTML = pasted.map((x, n) => `<li><button type="button" class="kind" style="--c:var(--${x.type})" data-a="cycle" data-n="${n}" aria-label="Kind: ${KINDS[x.type][0]}. Tap to change.">${KINDS[x.type][0]}</button><span>${esc(x.text)}${x.done ? ' <small class="hint">done</small>' : ''}</span></li>`).join('');
+  if (pasted.length) $('#phint').textContent = 'Tap a label to change what kind it is.';
+  const b = dlg.querySelector('[data-a=addpaste]'); b.disabled = !pasted.length; b.textContent = pasted.length ? `Add ${plural(pasted.length, 'item')}` : 'Add items';
+}
+function addItems(list) {
+  const now = Date.now(), ids = [];
+  // The first line gets the newest time, so a pasted list keeps its order on screen.
+  list.forEach((x, n) => { const id = uid(); ids.push(id); put('items', {id, project: cur, type: x.type, text: x.text, details: x.details || '', star: false, created: now + list.length - n, done: x.done ? now + n : null, release: null, issue: x.issue || null}); });
+  render(); return ids;
+}
+
+/* ---------- checking off ---------- */
+function check(id, on) {
+  const i = S.items.get(id); if (!i) return;
+  const back = {done: i.done, release: i.release};
+  edit('items', id, on ? {done: Date.now(), release: null} : {done: null, release: null});
+  render(); syncIssue(id, on);
+  toast(on ? 'Moved to the changelog' : 'Back on the to-do list', () => { edit('items', id, back); render(); syncIssue(id, !on); });
+}
+
+/* ---------- changelog text ---------- */
+const mdList = (list) => groups(list).map(([t, l]) => `### ${KINDS[t][1]}\n\n${l.map(i => `- ${i.text}${i.issue ? ` (#${i.issue})` : ''}`).join('\n')}\n`).join('\n');
+function changelogBody() {
+  const un = shipped(), out = [];
+  if (un.length) out.push(`## [Unreleased]\n\n${mdList(un)}`);
+  for (const r of releases()) out.push(`## [${r.version}] - ${r.date}\n\n${mdList(shipped(r.id))}`);
+  return out.join('\n').trim() + '\n';
+}
+async function copy(text, msg) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (dlg.open ? dlg : document.body).append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch {} t.remove();
+  }
+  if (ok) return toast(msg);
+  sheet(`<div class="in">${head('Copy this text')}<textarea id="ctext" readonly rows="12">${esc(text)}</textarea></div>`); $('#ctext').select();
+}
+
+/* ---------- GitHub ---------- */
+const LABEL = {feature: 'enhancement', fix: 'bug', change: 'change'};
+const ghIssueLink = (p, i) => `https://github.com/${p.repo}/issues/new?` + new URLSearchParams({title: i.text, ...(i.details ? {body: i.details} : {}), labels: LABEL[i.type]});
+const ghReleaseLink = (p, r) => `https://github.com/${p.repo}/releases/new?` + new URLSearchParams({tag: r.version, title: r.version, body: mdList(shipped(r.id))});
+async function gh(path, method = 'GET', body) {
+  let r;
+  try { r = await fetch('https://api.github.com' + path, {method, cache: 'no-store', headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28'}, body: body && JSON.stringify(body)}); }
+  catch { throw new Error('Could not reach GitHub. Check your connection.'); }
+  const j = await r.json().catch(() => null);
+  if (r.ok) return j;
+  const e = new Error(r.status === 401 ? 'GitHub did not accept the token. Make a new one in settings.' : r.status === 403 || r.status === 404 ? 'GitHub could not find that, or the token is not allowed to do it. Check the repo name and the token’s permissions.' : r.status === 409 ? 'The file changed on GitHub at the same moment. Try again.' : `GitHub said: ${j?.message || 'error ' + r.status}`);
+  e.status = r.status; throw e;
+}
+const busy = new Set();
+async function job(name, start, fn) {
+  if (busy.has(name)) return;
+  busy.add(name); if (start) toast(start);
+  try { await fn(); } catch (e) { toast(e.message); } finally { busy.delete(name); }
+}
+const syncIssue = (id, on) => {
+  const i = S.items.get(id), p = S.projects.get(i?.project);
+  if (!i?.issue || !token || !p?.repo || !p.closeIssues) return;
+  gh(`/repos/${p.repo}/issues/${i.issue}`, 'PATCH', {state: on ? 'closed' : 'open'}).catch(e => toast(`Issue #${i.issue} was not updated. ${e.message}`));
+};
+// GitHub has no "change" label of its own, so Patchpad adds one the first time a repo needs it.
+const labelled = new Set();
+async function ensureLabel(p, type) {
+  if (type !== 'change' || labelled.has(p.repo)) return;
+  try { await gh(`/repos/${p.repo}/labels/change`); } catch (e) {
+    if (e.status !== 404) return;
+    try { await gh(`/repos/${p.repo}/labels`, 'POST', {name: 'change', color: 'ffb400', description: 'Works, but should be different'}); } catch { return; }
+  }
+  labelled.add(p.repo);
+}
+async function sendIssue(id) {
+  const i = S.items.get(id), p = S.projects.get(i?.project);
+  if (!i || i.issue || !p?.repo) return i?.issue;
+  await ensureLabel(p, i.type);
+  const r = await gh(`/repos/${p.repo}/issues`, 'POST', {title: i.text, body: i.details, labels: [LABEL[i.type]]});
+  edit('items', id, {issue: r.number}); render();
+  if (S.items.get(id)?.done) syncIssue(id, true); // checked off while the issue was being made
+  return r.number;
+}
+const makeIssue = (id, quiet) => job('issue' + id, quiet ? '' : 'Creating the issue…', async () => {
+  try { toast(`Created issue #${await sendIssue(id)}`); }
+  catch (e) { throw quiet ? new Error(`Saved here, but no issue was made. ${e.message}`) : e; }
+});
+const makeIssues = ids => job('issues', '', async () => {
+  const todo = ids.filter(id => !S.items.get(id)?.done); let n = 0;
+  if (!todo.length) return toast(`Added ${plural(ids.length, 'item')}`);
+  for (const id of todo) {
+    if (n) await new Promise(ok => setTimeout(ok, 1000)); // GitHub asks apps to leave a second between new issues
+    toast(`Creating issue ${n + 1} of ${todo.length}…`);
+    try { await sendIssue(id); } catch (e) { throw new Error(`All items are saved here. ${n} of ${todo.length} became issues. ${e.message}`); }
+    n++;
+  }
+  toast(`Added ${plural(ids.length, 'item')} and created ${plural(n, 'issue')}`);
+});
+const importIssues = () => job('import', 'Getting open issues…', async () => {
+  const p = project(), have = new Set(mine('items').map(i => i.issue).filter(Boolean)), add = [];
+  for (let page = 1; page <= 10; page++) {
+    const l = await gh(`/repos/${p.repo}/issues?state=open&per_page=100&page=${page}`);
+    for (const x of l) if (!x.pull_request && !have.has(x.number)) {
+      const names = (x.labels || []).map(b => String(b.name || b).toLowerCase()).join(' ');
+      add.push({text: x.title, details: x.body || '', issue: x.number, type: /bug/.test(names) ? 'fix' : /enhancement|feature/.test(names) ? 'feature' : /\bchange\b/.test(names) ? 'change' : parseLine(x.title).type});
+    }
+    if (l.length < 100) break;
+  }
+  if (cur !== p.id) throw new Error('You switched apps, so nothing was imported.');
+  if (!add.length) return toast('No new open issues');
+  const ids = addItems(add);
+  toast(`Added ${plural(add.length, 'issue')}`, () => { ids.forEach(i => del('items', i)); render(); });
+});
+const A = '<!-- patchpad:start -->', Z = '<!-- patchpad:end -->';
+// Only the part between the two markers belongs to Patchpad. Anything else in the file is left as it is.
+function mergeLog(old, body) {
+  const block = `${A}\n${body}${Z}`;
+  if (old == null) return `# Changelog\n\n${block}\n`;
+  const a = old.indexOf(A), z = old.indexOf(Z);
+  if (a >= 0 && z > a) return old.slice(0, a) + block + old.slice(z + Z.length);
+  const h = old.match(/^\uFEFF?\s*# .*(\r?\n|$)/);
+  return h ? `${h[0].trimEnd()}\n\n${block}\n\n${old.slice(h[0].length).trimStart()}` : `${block}\n\n${old}`;
+}
+const b64 = s => { let o = ''; for (const c of new TextEncoder().encode(s)) o += String.fromCharCode(c); return btoa(o); };
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const pushLog = () => job('push', 'Updating CHANGELOG.md…', async () => {
+  const p = project(), body = changelogBody(), url = `/repos/${p.repo}/contents/CHANGELOG.md`;
+  await gh(`/repos/${p.repo}`); // tells a missing file apart from a wrong repo name
+  let old = null, sha;
+  try { const f = await gh(url); if (f.encoding !== 'base64') throw new Error('CHANGELOG.md is too large to update from here.'); old = unb64(f.content); sha = f.sha; } catch (e) { if (e.status !== 404) throw e; }
+  const next = mergeLog(old, body);
+  if (next === old) return toast('CHANGELOG.md is already up to date');
+  await gh(url, 'PUT', {message: 'Update changelog', content: b64(next), ...(sha ? {sha} : {})});
+  toast(`Updated CHANGELOG.md in ${p.repo}`);
+});
+
+/* ---------- taps ---------- */
+let armed = null;
+const act = {
+  tab: b => { tab = b.dataset.t; already = tab === 'log'; render(); $('#main').scrollTop = 0; },
+  kind: b => { kind = b.dataset.k; drawCap(); $('#capt').focus(); },
+  already: () => { already = !already; drawCap(); $('#capt').focus(); },
+  filter: b => { filter = b.dataset.f; drawTodo(); },
+  check: b => check(b.dataset.id, true),
+  star: b => { const i = S.items.get(b.dataset.id); edit('items', i.id, {star: !i.star}); render(); },
+  item: b => itemSheet(b.dataset.id),
+  note: b => noteSheet(b.dataset.id), newnote: () => noteSheet(),
+  projects: projectsSheet, settings: settingsSheet, paste: () => pasteSheet(), release: () => releaseSheet(), editrel: b => releaseSheet(b.dataset.id),
+  newproj: () => projectSheet(), editproj: b => projectSheet(b.dataset.id),
+  pick: b => { cur = b.dataset.id; pref.set('project', cur); filter = 'all'; find = ''; if ($('#find')) $('#find').value = ''; dlg.close(); render(); },
+  close: () => dlg.close(),
+  undo: () => { const f = undo; $('#toast').hidePopover(); if (f) f(); },
+  retry: () => retry?.(),
+  setkind: b => { const id = b.closest('[data-id]').dataset.id; edit('items', id, {type: b.dataset.k}); dlg.querySelectorAll('[data-a=setkind]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
+  checkin: (b, id) => { shut(); check(id, true); }, uncheck: (b, id) => { shut(); check(id, false); },
+  delitem: (b, id) => { shut(); const o = S.items.get(id); del('items', id); render(); toast('Deleted', () => { put('items', o); render(); }); },
+  delnote: (b, id) => { shut(); dlg.innerHTML = ''; const o = S.notes.get(id); if (!o) return; del('notes', id); render(); toast('Note deleted', () => { put('notes', o); render(); }); },
+  notetodo: () => pasteSheet($('#ntext').value),
+  cycle: b => { const x = pasted[b.dataset.n], k = Object.keys(KINDS); x.type = k[(k.indexOf(x.type) + 1) % 3]; drawPaste(); },
+  addpaste: () => { const send = $('#pissues')?.checked, ids = addItems(pasted), n = pasted.length; dlg.close(); if (send) return makeIssues(ids); toast(`Added ${plural(n, 'item')}`, () => { ids.forEach(i => del('items', i)); render(); }); },
+  mkissue: (b, id) => { shut(); makeIssue(id); },
+  openissue: (b, id) => { // Uses the text as it stands in the sheet, then lets the link open in the browser.
+    const i = {...S.items.get(id), text: $('#itext').value.trim() || S.items.get(id).text, details: $('#idet').value};
+    const a = Object.assign(document.createElement('a'), {href: ghIssueLink(project(), i), target: '_blank', rel: 'noopener'}); dlg.append(a); a.click(); a.remove();
+  },
+  import: importIssues, push: pushLog,
+  copylog: () => copy('# Changelog\n\n' + changelogBody(), 'Changelog copied as Markdown'),
+  backup: () => copy(JSON.stringify(dump()), 'Backup copied'),
+  restore: () => {
+    let o; try { o = JSON.parse($('#rtext').value); } catch {}
+    if (o?.app !== 'patchpad') { $('#rerr').textContent = 'That is not a Patchpad backup. Copy the whole text, from the first { to the last }.'; return; }
+    const n = fill(o); for (const k of LISTS) for (const r of Array.isArray(o[k]) ? o[k] : []) if (S[k].has(r?.id)) store.put(k, S[k].get(r.id));
+    dlg.close(); render(); toast(`Restored ${plural(n, 'record')}`);
+  },
+  savetok: async () => { const v = $('#tok').value.trim(); if (!v) return $('#tok').focus(); await saveToken(v); dlg.close(); render(); toast('Token saved on this device'); },
+  rmtok: async () => { await saveToken(''); dlg.close(); render(); toast('Token removed'); },
+  unrelease: b => { const id = b.closest('[data-id]').dataset.id; shipped(id).forEach(i => edit('items', i.id, {release: null})); del('releases', id); dlg.close(); render(); toast('Its changes are back under Not released'); },
+  delproj: b => {
+    const id = b.closest('[data-id]').dataset.id;
+    if (armed !== id) { armed = id; b.textContent = 'Tap again to delete everything in it'; setTimeout(() => armed = null, 4000); return; }
+    armed = null; const gone = [];
+    for (const k of ['items', 'releases', 'notes']) for (const r of [...S[k].values()]) if (r.project === id) { gone.push([k, r]); del(k, r.id); }
+    gone.push(['projects', S.projects.get(id)]); del('projects', id); dlg.close(); render();
+    toast('App deleted', () => { gone.forEach(([k, r]) => put(k, r)); cur = id; render(); });
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && ready) act[b.dataset.a]?.(b, b.closest('.in[data-id]')?.dataset.id); });
+document.addEventListener('input', e => { if (e.target.id === 'find') { find = e.target.value.trim(); drawTodo(); } });
+$('#capt').addEventListener('paste', e => {
+  const t = e.clipboardData?.getData('text') || '';
+  if (t.trim().includes('\n')) { e.preventDefault(); pasteSheet(t); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'cap') {
+    const x = parseLine($('#capt').value, kind); if (!x.text) return $('#capt').focus();
+    $('#capt').value = ''; filter = filter === x.type ? filter : 'all';
+    const [id] = addItems([{...x, done: x.done || already}]);
+    if ((x.done || already) && tab === 'todo') toast('Added to the changelog', () => { del('items', id); render(); });
+    if (!(x.done || already) && auto()) makeIssue(id, true);
+    $('#capt').focus();
+  } else if (f.id === 'first') {
+    const raw = $('#firstrepo').value, p = {id: uid(), name: $('#firstname').value.trim(), repo: cleanRepo(raw), closeIssues: true, autoIssue: false, created: Date.now()};
+    if (!p.name) return; cur = p.id; pref.set('project', cur); put('projects', p); $('#blank').innerHTML = ''; render();
+    if (raw.trim() && !p.repo) toast('That repo did not look right. Add it as owner/repo from the app name menu.');
+  } else if (f.id === 'pform') {
+    const raw = $('#pfrepo').value.trim(), repo = cleanRepo(raw), name = $('#pfname').value.trim(), old = S.projects.get(f.dataset.id);
+    if (!name) return; if (raw && !repo) { $('#pferr').textContent = 'Write it as owner/repo, like octocat/hello-world.'; return $('#pfrepo').focus(); }
+    const p = {...(old || {id: uid(), created: Date.now()}), name, repo, closeIssues: $('#pfclose') ? $('#pfclose').checked : old?.closeIssues ?? true, autoIssue: $('#pfauto') ? $('#pfauto').checked : old?.autoIssue ?? false};
+    put('projects', p); cur = p.id; pref.set('project', cur); dlg.close(); render();
+  } else if (f.id === 'rform') {
+    const version = $('#rver').value.trim(), date = $('#rdate').value, old = S.releases.get(f.dataset.id); if (!version || !date) return;
+    const r = {...(old || {id: uid(), project: cur, created: Date.now()}), version, date}, un = shipped();
+    put('releases', r); if (!old) un.forEach(i => edit('items', i.id, {release: r.id}));
+    dlg.close(); render(); toast(old ? 'Release saved' : `${version} is in the changelog`);
+  }
+});
+
+/* ---------- start ---------- */
+async function start(kept) {
+  document.body.classList.add('busy'); document.body.dataset.tab = tab;
+  $('#blank').hidden = false; $('#blank').innerHTML = '<p class="empty">Opening your lists…</p>';
+  const slow = setTimeout(() => { if (!ready) $('#blank').innerHTML = '<p class="empty"><b>Still opening your lists</b>This is taking longer than usual. Check your connection, then reload the page.</p>'; }, 10000);
+  try {
+    if (hosted) {
+      const db = await window.claude.use('db');
+      if (!db) throw new Error('nodb');
+      store = dbStore(db);
+    } else if (cap) store = blobStore(() => phone(() => cap.Preferences.get({key: 'patchpad'})).then(r => r.value), v => phone(() => cap.Preferences.set({key: 'patchpad', value: v})));
+    else store = blobStore(async () => localStorage.getItem('patchpad.data'), async v => localStorage.setItem('patchpad.data', v));
+    await store.load(); await loadToken().catch(() => {});
+  } catch (e) {
+    clearTimeout(slow);
+    $('#blank').innerHTML = `<p class="empty"><b>Your lists could not be opened</b>${hosted ? 'Sign in to claude.ai and reload this page.' : 'The saved data could not be read, so nothing has been changed. Close the app and open it again.'}</p>`;
+    return;
+  }
+  clearTimeout(slow); ready = true; $('#blank').innerHTML = ''; document.body.classList.remove('busy');
+  if (kept.tab) { tab = kept.tab; kind = kept.kind; already = kept.already; $('#capt').value = kept.text || ''; }
+  render();
+}
+window.claude?.hot?.snapshot?.(() => ({tab, kind, already, text: $('#capt').value}));
+cap?.App?.addListener('backButton', () => { if (dlg.open) dlg.close(); else if (tab !== 'todo') { tab = 'todo'; already = false; render(); } else cap.App.minimizeApp(); });
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
